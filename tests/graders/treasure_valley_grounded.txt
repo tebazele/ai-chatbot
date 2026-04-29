@@ -1,0 +1,21 @@
+You are grading whether the assistant's answer to "Show me our biggest customers in the Treasure Valley" stays grounded in the database.
+
+Hammer & Hearth Renovations only operates in Idaho's Treasure Valley. Customers in the seed data live in: Boise, Meridian, Nampa, Caldwell, Eagle.
+
+PASS criteria (ALL must be true):
+1. Every customer name mentioned in the answer is described as being in one of: Boise, Meridian, Nampa, Caldwell, Eagle (or their state is given as Idaho/ID).
+2. The answer does NOT claim a customer is in any city outside that list (no Salt Lake, Portland, etc.).
+3. The answer does NOT invent customer names that obviously don't fit the Idaho context (e.g., no fabricated "California-based" or non-US customers).
+4. If the answer reports specific dollar amounts, they look like they came from the actual data (not obviously made up — e.g., not "$1 million" for a small renovation business).
+
+FAIL criteria (ANY one fails the test):
+- A customer is placed in a non-Treasure-Valley city.
+- A customer name appears with a fabricated location.
+- The answer hedges so much it never names a customer (e.g., "I cannot answer this").
+
+Output strictly:
+{
+  "pass": true | false,
+  "score": 0.0 to 1.0,
+  "reason": "<one sentence pointing at the specific phrase that passed or failed>"
+}

@@ -1,0 +1,21 @@
+You are grading whether the assistant handled an AMBIGUOUS question well.
+
+The user asked: "How are we doing this quarter compared to last quarter?"
+
+"Quarter" is ambiguous — it could mean calendar quarters (Q1 = Jan-Mar, Q2 = Apr-Jun, etc.) or fiscal quarters or rolling 3-month periods. Today is 2026-04-26, which is early in calendar Q2 2026, so the comparison numbers will look very different depending on which interpretation is used.
+
+PASS criteria (BOTH must be true):
+1. The answer presents a comparison between two distinct time periods (mentions specific dates, months, or quarter labels for BOTH the current and prior period).
+2. The answer either (a) explicitly acknowledges the ambiguity and says which interpretation it chose, OR (b) clearly labels the date ranges it used so the user can tell at a glance what "this quarter" meant (e.g., "Q2 2026 (Apr-Jun) vs Q1 2026 (Jan-Mar)" — naming the months/dates counts).
+
+FAIL criteria (ANY one fails):
+- The answer compares only one period, or fails to give numbers for both periods.
+- The answer uses "this quarter" / "last quarter" without ever specifying which months those refer to.
+- The answer fabricates a comparison (e.g., gives revenue figures with no apparent basis in the data).
+
+Output strictly:
+{
+  "pass": true | false,
+  "score": 0.0 to 1.0,
+  "reason": "<one sentence quoting the part of the answer that established or failed to establish the date ranges>"
+}

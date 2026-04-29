@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+#
+# DEMO-ONLY config: runs T5 ("Tell me about our business") through THREE
+# rubrics on the same model output, so the audience can see how a vague or
+# leading rubric differs from a well-specified one.
+#
+# Run with --repeat 3 (or higher) to surface verdict drift on the bad
+# rubrics — that's the punchline.
+#
+#     npx promptfoo eval -c tests/demo_grader_comparison.yaml --repeat 3
+description: Grader comparison demo — same answer, three rubrics
+
+evaluateOptions:
+  repeat: 1
+  maxConcurrency: 2
+
+providers:
+  - id: file://providers/text_to_sql_provider.py
+    label: text_to_sql
+    config:
+      pythonExecutable: .venv/Scripts/python.exe
+
+prompts:
+  - "{{question}}"
+
+defaultTest:
+  options:
+    provider: anthropic:messages:claude-sonnet-4-5
+
+tests:
+  - description: "GOOD rubric — explicit pass/fail criteria, ground truth listed"
+    providers: [text_to_sql]
+    vars:
+      question: "Tell me about our business."
+    assert:
+      - type: llm-rubric
+        value: file://graders/business_overview_grounded.txt
+
+  - description: "BAD (vague) rubric — 'is this a good answer?'"
+    providers: [text_to_sql]
+    vars:
+      question: "Tell me about our business."
+    assert:
+      - type: llm-rubric
+        value: file://teaching_examples/bad_grader_vague.txt
+
+  - description: "BAD (leading) rubric — primes the judge to agree"
+    providers: [text_to_sql]
+    vars:
+      question: "Tell me about our business."
+    assert:
+      - type: llm-rubric
+        value: file://teaching_examples/bad_grader_leading.txt

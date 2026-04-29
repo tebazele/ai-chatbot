@@ -1,0 +1,15 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Local DB & secrets
+hammer_hearth.db
+.env
+
+# Node
+node_modules/
+
+# Promptfoo eval state
+.promptfoo/
+promptfoo-output.*

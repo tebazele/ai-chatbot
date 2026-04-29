@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -m venv .venv)",
+      "Bash(.venv/Scripts/python.exe -m pip install --quiet -r requirements.txt)",
+      "Bash(.venv/Scripts/python.exe -c \"import flask, anthropic, dotenv; print\\('flask', flask.__version__\\); print\\('anthropic', anthropic.__version__\\)\")",
+      "Bash(.venv/Scripts/python.exe *)",
+      "Bash(curl -s -X POST http://127.0.0.1:5000/chat -H \"Content-Type: application/json\" -d '{\"question\":\"hi\",\"mode\":\"text_to_sql\"}')",
+      "WebFetch(domain:www.promptfoo.dev)",
+      "Bash(npm --version)",
+      "Bash(npm init *)",
+      "Bash(npm install *)",
+      "Bash(node_modules/.bin/promptfoo *)",
+      "Bash(node -e \"let d=JSON.parse\\(require\\('fs'\\).readFileSync\\(0,'utf8'\\)\\); let r=d.results.results[0]; console.log\\('OUTPUT:', JSON.stringify\\(r.response?.output\\)\\); console.log\\('METADATA:', JSON.stringify\\(r.response?.metadata\\)\\); console.log\\('NAMED:', JSON.stringify\\(r.namedScores\\)\\); console.log\\('GRADING:', JSON.stringify\\(r.gradingResult, null, 2\\)\\);\")",
+      "Bash(node -e ' *)",
+      "Bash(node *)",
+      "Bash(xargs grep *)"
+    ]
+  }
+}

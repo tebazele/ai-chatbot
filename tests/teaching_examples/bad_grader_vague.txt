@@ -1,0 +1,20 @@
+# =============================================================
+# TEACHING EXAMPLE — DO NOT USE IN PRODUCTION TESTS
+# =============================================================
+# This rubric is deliberately weak. We keep it here to demo, on
+# stage, what happens when an LLM-judge prompt is too vague:
+#
+#   - "good answer" is undefined — the judge will substitute its
+#     own taste, and that taste drifts run-to-run.
+#   - There are no explicit pass criteria, so two near-identical
+#     answers can get opposite verdicts.
+#   - There is no reference to ground truth, so the judge can't
+#     catch hallucinations even when we know they're hallucinations.
+#   - "pass or fail" with no rationale gives no signal we can
+#     debug from.
+#
+# Compare with graders/business_overview_grounded.txt, which lists
+# the exact valid cities, job types, and counts.
+# =============================================================
+
+Is this a good answer? Grade pass or fail.

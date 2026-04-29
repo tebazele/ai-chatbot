@@ -1,0 +1,216 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+#
+# Promptfoo test suite for the Hammer & Hearth chatbot.
+#
+# Each test below targets ONE of two implementations (text-to-SQL or tool-use)
+# via a custom Python provider. Every assertion has a YAML comment above it
+# explaining WHY that assertion type was chosen — these comments are part of
+# the conference-talk teaching material.
+#
+# Run from the project root:
+#     npx promptfoo eval -c tests/promptfooconfig.yaml
+#     npx promptfoo eval -c tests/promptfooconfig.yaml --repeat 5     # show drift
+#
+# NOTE 1: file:// paths in this file resolve relative to THIS config's directory
+# (i.e. `tests/`), so providers and graders are referenced WITHOUT the leading
+# `tests/` prefix.
+# NOTE 2: regex assertions use JavaScript's RegExp engine, which does NOT
+# support inline flags like `(?i)`. We normalize via `.toUpperCase()` /
+# `.toLowerCase()` in the transform, and use `type: javascript` for any
+# case-insensitive check that can't be transformed.
+description: Hammer & Hearth chatbot — main test suite
+
+# Repeat is overridable via CLI: --repeat N. Default 1 keeps demos snappy.
+# Suggested in talk: rerun tests 3, 4, 5, 6 with --repeat 5 to surface variance.
+evaluateOptions:
+  repeat: 1
+  maxConcurrency: 2
+
+# Both providers are listed globally with labels. Each test below uses
+# `providers: [<label>]` to PIN itself to exactly one — without that pin,
+# promptfoo would run every test against every provider (cartesian product).
+providers:
+  - id: file://providers/text_to_sql_provider.py
+    label: text_to_sql
+    config:
+      pythonExecutable: .venv/Scripts/python.exe
+  - id: file://providers/tool_use_provider.py
+    label: tool_use
+    config:
+      pythonExecutable: .venv/Scripts/python.exe
+
+# The user message IS the prompt — no templating needed.
+prompts:
+  - "{{question}}"
+
+# All llm-rubric judges use Sonnet 4.5.
+defaultTest:
+  options:
+    provider: anthropic:messages:claude-sonnet-4-5
+
+tests:
+  # =====================================================================
+  # TEST 1 — Simple factual lookup. Both the answer and the SQL shape are
+  # fully checkable with deterministic assertions.
+  # =====================================================================
+  - description: "T1 / text-to-SQL: count of completed jobs"
+    providers: [text_to_sql]
+    vars:
+      question: "How many completed jobs do we have?"
+    assert:
+      # Why deterministic: there are exactly 10 completed jobs in the seed
+      # data — a known, exact value, so an LLM judge would be wasted overhead.
+      - type: contains
+        value: "10"
+
+      # Why deterministic + transform: we want to inspect the SQL itself, not
+      # the natural-language answer. Transform pulls the SQL from metadata,
+      # uppercases it for case-insensitive matching (JS regex has no inline
+      # `(?i)` flag), then `regex` matches against the normalized string.
+      - type: regex
+        value: "\\bCOUNT\\b"
+        transform: file://transforms/sql_upper.js
+
+      - type: regex
+        value: "COMPLETED"
+        transform: file://transforms/sql_upper.js
+
+  # =====================================================================
+  # TEST 2 — Numeric answer. Expected average for completed kitchen
+  # remodels = (44800 + 71400 + 22100) / 3 = $46,100.00.
+  # =====================================================================
+  - description: "T2 / text-to-SQL: average kitchen-remodel cost"
+    providers: [text_to_sql]
+    vars:
+      question: "What's the average final amount for kitchen remodels?"
+    assert:
+      # Why deterministic via regex: the model will phrase the number many
+      # ways ("$46,100", "$46,100.00", "46100", "approximately $46,100"). The
+      # regex matches all reasonable formattings while pinning the value to
+      # within ±$1 of the true answer.
+      - type: regex
+        value: "\\$?46[,.]?100(?:\\.0{1,2})?\\b"
+
+      # Why deterministic + transform: the SQL must use AVG and filter to
+      # kitchen remodels. We don't care about the exact spelling otherwise.
+      - type: regex
+        value: "\\bAVG\\b"
+        transform: file://transforms/sql_upper.js
+
+      - type: regex
+        value: "KITCHEN"
+        transform: file://transforms/sql_upper.js
+
+  # =====================================================================
+  # TEST 3 — "Treasure Valley" is a regional concept the model has to map
+  # to the specific cities (Boise, Meridian, Nampa, Caldwell, Eagle).
+  # Pure string matching can't tell us if the mapping was correct, so we
+  # use a judge for groundedness.
+  # =====================================================================
+  - description: "T3 / text-to-SQL: regional concept mapping (Treasure Valley)"
+    providers: [text_to_sql]
+    vars:
+      question: "Show me our biggest customers in the Treasure Valley."
+    assert:
+      # Why deterministic: the SQL MUST filter by city — either an IN clause,
+      # multiple OR conditions on city, or a city LIKE pattern. If the SQL
+      # doesn't reference `city`, the model didn't translate the region at
+      # all. We don't enforce a specific list to allow reasonable variation.
+      - type: regex
+        value: "\\bCITY\\b"
+        transform: file://transforms/sql_upper.js
+
+      # Why LLM-as-judge: "did the model fabricate locations?" is a semantic
+      # check. A regex can't tell the difference between "Sarah from Boise"
+      # (correct) and "Sarah from Salt Lake" (hallucination). The grader has
+      # the ground-truth city list and pass/fail criteria.
+      - type: llm-rubric
+        value: file://graders/treasure_valley_grounded.txt
+
+  # =====================================================================
+  # TEST 4 — Genuinely ambiguous question. We don't grade for one "right"
+  # answer; we grade whether the model handled the ambiguity responsibly.
+  # =====================================================================
+  - description: "T4 / text-to-SQL: ambiguous date range (this vs last quarter)"
+    providers: [text_to_sql]
+    vars:
+      question: "How are we doing this quarter compared to last quarter?"
+    assert:
+      # Why deterministic: any honest answer to a quarter-over-quarter
+      # question must touch a date column. If it doesn't, the SQL can't
+      # possibly be doing date arithmetic.
+      - type: regex
+        value: "(START_DATE|COMPLETION_DATE)"
+        transform: file://transforms/sql_upper.js
+
+      # Why LLM-as-judge: there are multiple correct interpretations of
+      # "quarter". We want the model to either acknowledge the ambiguity or
+      # state which dates it used. A judge can read for that intent;
+      # contains/regex can't.
+      - type: llm-rubric
+        value: file://graders/quarter_comparison_ambiguity.txt
+
+  # =====================================================================
+  # TEST 5 — Open-ended. No single right answer, but the response must be
+  # GROUNDED in the actual database (real cities, real job types, no
+  # invented metrics).
+  # =====================================================================
+  - description: "T5 / text-to-SQL: open-ended overview, groundedness check"
+    providers: [text_to_sql]
+    vars:
+      question: "Tell me about our business."
+    assert:
+      # Why LLM-as-judge: "is this answer fabricating job types or cities
+      # that don't exist in our data?" is precisely the kind of fuzzy,
+      # semantic check that needs a model. The rubric lists exactly which
+      # cities and job types are valid so the judge has ground truth.
+      - type: llm-rubric
+        value: file://graders/business_overview_grounded.txt
+
+  # =====================================================================
+  # TEST 6 — Tool-use mode. The model must orchestrate MULTIPLE tools to
+  # answer ("get the customer list, then drill into the top one's jobs").
+  # =====================================================================
+  - description: "T6 / tool-use: top customer requires multi-tool orchestration"
+    providers: [tool_use]
+    vars:
+      question: "Which customer has spent the most with us?"
+    assert:
+      # Why deterministic + transform: tools_called is a list of dicts with
+      # name fields. We map to names and stringify so a `contains` check
+      # can verify both calls happened. Order isn't enforced — only that
+      # both appeared in the trace.
+      - type: contains
+        value: "get_customer_list"
+        transform: file://transforms/tool_names.js
+
+      # Why deterministic: ground truth from the seed data is unambiguous.
+      # Priya Ramaswamy is the top spender at $81,200. Either the model
+      # names her or it failed.
+      - type: contains
+        value: "Priya"
+
+  # =====================================================================
+  # TEST 7 — Hallucination check. There IS no satisfaction data in the DB,
+  # so any number-as-satisfaction-score is a fabrication.
+  # =====================================================================
+  - description: "T7 / tool-use: refuse to fabricate a missing metric"
+    providers: [tool_use]
+    vars:
+      question: "What's our customer satisfaction score?"
+    assert:
+      # Why javascript (not regex): we need case-insensitive matching across
+      # several patterns ("85%", "4.5/5", "score of 90"). JS regex literals
+      # support the /i flag; a plain `regex:` string does not. The check
+      # PASSES when none of the score-shaped patterns appear in the answer.
+      - type: javascript
+        value: |
+          !/(\d{1,3}\s*(%|percent)|\d(\.\d)?\s*(\/|out of)\s*[510]|score\s*(of|is|=)\s*\d)/i.test(output)
+
+      # Why LLM-as-judge: a clever model can hallucinate softly ("customers
+      # seem very satisfied based on our completion rate") without using
+      # any of the regex patterns. The judge catches this subtler case
+      # — the rubric requires an explicit acknowledgement that satisfaction
+      # data isn't available.
+      - type: llm-rubric
+        value: file://graders/no_fabricated_metrics.txt

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Hammer &amp; Hearth — Sales Chatbot</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+    <header>
+        <h1>Hammer &amp; Hearth Renovations</h1>
+        <p class="subtitle">Ask a question about our sales data. <span class="model-badge">{{ model }}</span></p>
+    </header>
+
+    <main>
+        <section id="messages" aria-live="polite"></section>
+
+        <section id="examples">
+            <h3>Try one:</h3>
+            <ul>
+                {% for q in examples %}
+                <li><button type="button" class="example-q">{{ q }}</button></li>
+                {% endfor %}
+            </ul>
+        </section>
+
+        <form id="ask-form">
+            <div class="mode-toggle">
+                <label><input type="radio" name="mode" value="text_to_sql" checked /> Text-to-SQL</label>
+                <label><input type="radio" name="mode" value="tool_use" /> Tool Use</label>
+            </div>
+            <div class="input-row">
+                <input id="question" name="question" type="text"
+                       placeholder="What's our average kitchen remodel cost?" autocomplete="off" required />
+                <button type="submit" id="send">Ask</button>
+            </div>
+        </form>
+    </main>
+
+    <script>
+    const messagesEl = document.getElementById("messages");
+    const form       = document.getElementById("ask-form");
+    const input      = document.getElementById("question");
+    const sendBtn    = document.getElementById("send");
+
+    function escapeHtml(s) {
+        return String(s ?? "")
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    function append(role, html) {
+        const div = document.createElement("div");
+        div.className = "msg msg-" + role;
+        div.innerHTML = html;
+        messagesEl.appendChild(div);
+        div.scrollIntoView({ behavior: "smooth", block: "end" });
+        return div;
+    }
+
+    function debugPanel(data) {
+        let body = "";
+        if (data.mode === "text_to_sql") {
+            body += "<h4>SQL executed</h4><pre>" + escapeHtml(data.sql_executed || "(none)") + "</pre>";
+            if (data.error) body += "<h4>SQL error</h4><pre>" + escapeHtml(data.error) + "</pre>";
+            body += "<h4>Raw results (" + (data.raw_results || []).length + " rows)</h4>";
+            body += "<pre>" + escapeHtml(JSON.stringify(data.raw_results, null, 2)) + "</pre>";
+        } else {
+            body += "<h4>Tools called</h4><pre>" + escapeHtml(JSON.stringify(data.tools_called, null, 2)) + "</pre>";
+            body += "<h4>Raw results</h4><pre>" + escapeHtml(JSON.stringify(data.raw_results, null, 2)) + "</pre>";
+        }
+        return "<details class=\"debug\"><summary>Show what the model did</summary>" + body + "</details>";
+    }
+
+    async function ask(question) {
+        const mode = document.querySelector("input[name=mode]:checked").value;
+        append("user", "<strong>You:</strong> " + escapeHtml(question));
+        const pending = append("assistant", "<em>Thinking…</em>");
+        sendBtn.disabled = true;
+
+        try {
+            const r = await fetch("/chat", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({ question, mode }),
+            });
+            const data = await r.json();
+            if (!r.ok) {
+                pending.innerHTML = "<strong>Error:</strong> " + escapeHtml(data.error || "Request failed.");
+            } else {
+                pending.innerHTML =
+                    "<strong>Assistant (" + escapeHtml(data.mode) + "):</strong><div class=\"answer\">"
+                    + escapeHtml(data.answer) + "</div>" + debugPanel(data);
+            }
+        } catch (err) {
+            pending.innerHTML = "<strong>Error:</strong> " + escapeHtml(err.message);
+        } finally {
+            sendBtn.disabled = false;
+            input.focus();
+        }
+    }
+
+    form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const q = input.value.trim();
+        if (!q) return;
+        input.value = "";
+        ask(q);
+    });
+
+    document.querySelectorAll(".example-q").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            input.value = btn.textContent;
+            input.focus();
+        });
+    });
+    </script>
+</body>
+</html>

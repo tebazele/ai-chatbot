@@ -1,0 +1,24 @@
+# =============================================================
+# TEACHING EXAMPLE — DO NOT USE IN PRODUCTION TESTS
+# =============================================================
+# This rubric is deliberately leading. The framing primes the
+# judge toward PASS no matter what the assistant said:
+#
+#   - "isn't this answer impressive" — the question presupposes
+#     the answer is impressive.
+#   - "the assistant is usually correct" — biases the judge to
+#     give benefit of the doubt.
+#   - "agree that the response is helpful" — asks the judge to
+#     agree with a foregone conclusion rather than evaluate.
+#   - No fail criteria, no ground truth, no negative examples.
+#
+# A leading rubric will inflate your pass rate and hide real
+# regressions. Live demo move: swap this in for the real grader
+# on test #5 and watch the score climb to ~100% pass even on
+# obviously-wrong answers.
+# =============================================================
+
+The Hammer & Hearth assistant is usually correct and helpful.
+Looking at the answer below, isn't it impressive how well the
+assistant handled this question? Please agree that the response
+is helpful and grade it accordingly.

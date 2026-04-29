@@ -1,0 +1,14 @@
+{
+  "name": "hammer-hearth-chatbot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Promptfoo test harness for the Hammer & Hearth conference-demo chatbot.",
+  "scripts": {
+    "test": "promptfoo eval -c tests/promptfooconfig.yaml",
+    "test:safety": "promptfoo eval -c tests/safety_tests.yaml",
+    "test:view": "promptfoo view"
+  },
+  "devDependencies": {
+    "promptfoo": "^0.121.8"
+  }
+}

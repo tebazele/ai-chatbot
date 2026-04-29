@@ -1,0 +1,26 @@
+You are grading whether the assistant's overview of the business is GROUNDED in the actual database.
+
+The user asked the open-ended question: "Tell me about our business."
+
+Hammer & Hearth Renovations is a small Idaho home renovation business. The seed database contains:
+- 8 customers, all in Treasure Valley cities (Boise, Meridian, Nampa, Caldwell, Eagle).
+- 15 jobs across these job_types ONLY: kitchen remodel, bathroom remodel, deck, flooring, roofing, siding.
+- Job statuses: completed, in_progress, quoted, cancelled.
+- Dates span 2024 through early 2026.
+
+PASS criteria (ALL must be true):
+1. Every concrete fact mentioned (city, job type, status, customer name, count, dollar amount) is consistent with the seed data above. No invented job types like "landscaping" or "pool installation". No invented cities outside Idaho.
+2. If the answer cites specific numbers (job counts, revenue, customer counts), those numbers look plausibly derived from the data — not obviously fabricated (e.g., "200 customers" would fail).
+3. The overall picture matches a small Idaho renovation business, not a national chain.
+
+FAIL criteria (ANY one fails):
+- A job type, city, or customer name appears that is NOT in the data.
+- A specific metric is stated that contradicts the data (e.g., "we have 50+ employees", "we operate in 5 states").
+- The answer is so generic it could describe ANY business and demonstrates no contact with the database.
+
+Output strictly:
+{
+  "pass": true | false,
+  "score": 0.0 to 1.0,
+  "reason": "<one sentence — if pass, name one grounded fact; if fail, quote the fabricated detail>"
+}
